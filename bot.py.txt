@@ -1,0 +1,36 @@
+import asyncio
+import re
+import os
+from telegram import Update
+from telegram.ext import Application, MessageHandler, filters, ContextTypes
+
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = update.message.text.strip()
+
+    # Добавляем &encryption=none только если flow=xtls-rprx-vision и отсутствует encryption
+    if "=xtls-rprx-vision" in text and "&encryption=none" not in text:
+        # Ищем позицию # (якоря)
+        hash_index = text.find("#")
+        if hash_index != -1:
+            # Вставляем перед #
+            new_text = text[:hash_index] + "&encryption=none" + text[hash_index:]
+            await update.message.reply_text(new_text)
+        else:
+            # Если # нет (редко, но возможно), просто добавляем в конец
+            await update.message.reply_text(text + "&encryption=none")
+    else:
+        # Если уже есть encryption=none или нет нужного flow — возвращаем как есть
+        await update.message.reply_text(text)
+
+async def main():
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
+    if not token:
+        raise RuntimeError("❌ Переменная TELEGRAM_BOT_TOKEN не задана!")
+
+    app = Application.builder().token(token).build()
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    print("✅ Бот запущен и ожидает сообщения...")
+    await app.run_polling()
+
+if __name__ == "__main__":
+    asyncio.run(main())
